@@ -320,6 +320,13 @@ function irDatesFrom(transactions, names) {
   }
   return out;
 }
+// College teams also called "Bears" (Cal Golden Bears, Baylor, Maine Black Bears...). A story about one of them is
+// dropped unless it's also about the Chicago Bears (names Chicago, or the Bears' GM, coach or front office).
+const COLLEGE_BEARS = /golden bears|black bears|lady bears|\bcal\b|\bberkeley\b|\bbaylor\b|\bmercer\b|brown bears|central arkansas|northern colorado|missouri state|morgan state|\bncaa\b|college football/i;
+const CHICAGO_BEARS = /chicago|bears'? (gm|general manager|coach|head coach|front office|president)|ben johnson|ron rivera|caleb williams/i;
+// Also skip betting promos and auto-generated score pages.
+const JUNK = /promo code|sportsbook|betting bonus|gametracker|live score and stats/i;
+const notCollegeBears = n => { const t = `${n.headline || ""}`; return !JUNK.test(t) && (!COLLEGE_BEARS.test(t) || CHICAGO_BEARS.test(t)); };
 // ==PARSE END==
 
 // IR placements older than ESPN's transaction feed keeps (confirmed from ESPN's injury notes at the time).
@@ -456,7 +463,7 @@ async function main() {
   let news = [...fresh, ...(previousData().news || [])]
     .filter(n => n.link && n.published && !seen.has(linkKey(n.link)) && seen.add(linkKey(n.link)));
   news.sort((a, b) => new Date(b.published) - new Date(a.published));
-  news = news.slice(0, 300);
+  news = news.filter(notCollegeBears).slice(0, 300);
 
   if (injuries) for (const t of injuries.teams) for (const pl of t.players) if (pl.slug && players[pl.slug]) pl.num = players[pl.slug].num;
   // Bears only: drop the opponent's half of the report.
