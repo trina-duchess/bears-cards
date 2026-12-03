@@ -275,7 +275,10 @@ h1 span{color:var(--orange)}
 .nfilt{display:flex;flex-direction:column;gap:8px}
 #nsearch{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
 .nrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#nplayer{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);max-width:100%;flex:1 1 200px}
+#nplayer,#ntopic{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);min-width:0;flex:1 1 0}
+.nrow{flex-wrap:nowrap}
+.ncnt{justify-content:space-between;min-height:0}
+.ncnt:has(#nclear[hidden]):has(#ncount:empty){display:none}
 #ncount{font-size:13px;color:var(--muted)}
 #nclear{appearance:none;border:0;background:none;color:var(--orange);font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:4px}
 .nsec{font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:#C83803;padding:7px 14px;position:sticky;top:0;z-index:1}
@@ -464,8 +467,8 @@ html{background:#0B162A!important}body{min-height:100vh}
     <p class="snote" id="nupd">Latest Bears stories</p>
     <div class="nfilt">
       <input type="search" id="nsearch" placeholder="Search stories (player, topic, word)" autocomplete="off" aria-label="Search stories">
-      <div class="rsort" id="ntopics" role="toolbar" aria-label="Filter by topic"></div>
-      <div class="nrow"><select id="nplayer" aria-label="Filter by player"></select><span id="ncount"></span><button type="button" id="nclear" hidden>Clear</button></div>
+      <div class="nrow"><select id="ntopic" aria-label="Filter by topic"></select><select id="nplayer" aria-label="Filter by player"></select></div>
+      <div class="nrow ncnt"><span id="ncount"></span><button type="button" id="nclear" hidden>Clear filters</button></div>
     </div>
     <div class="nlist" id="nlist"></div>
     <p class="snote">Bears stories from ESPN, ChicagoBears.com, the Sun-Times, the Tribune and Windy City Gridiron. Grouped by Today, This Week (since Monday), This Month and Older, in Pacific time; newest first. ESPN refreshes when you open the app; the other sources refresh with each update. Some Tribune stories need a subscription.</p>
@@ -1162,9 +1165,10 @@ function newsPass(n, ignore){
   return true;
 }
 function renderNewsFilters(){
-  const tb=document.getElementById("ntopics");
-  tb.innerHTML=NTOPICS.map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${NTOPIC===k}">${l}</button>`).join("");
-  tb.querySelectorAll("button").forEach(b=>b.onclick=()=>{ NTOPIC=b.dataset.k; renderNewsFilters(); renderNews(); });
+  // Topic dropdown, with how many stories each topic has under the other filters.
+  const ts=document.getElementById("ntopic"), tpool=NEWS.filter(n=>newsPass(n,"topic"));
+  ts.innerHTML=NTOPICS.map(([k,l,re])=>`<option value="${k}"${NTOPIC===k?" selected":""}>${k==="all"?"All topics":`${l} (${tpool.filter(n=>re.test(n.headline||"")).length})`}</option>`).join("");
+  ts.onchange=()=>{ NTOPIC=ts.value; renderNewsFilters(); renderNews(); };
   // Player picker: Bears players (roster and practice squad) who appear in the stories, with how many.
   const sel=document.getElementById("nplayer"), pool=NEWS.filter(n=>newsPass(n,"player"));
   const counts=Object.keys(P).map(slug=>{ const re=playerMatcher(slug); return [slug, pool.filter(n=>re.test(`${n.headline||""} ${n.description||""}`)).length]; }).filter(([s,c])=>c>0||s===NPLAYER)
