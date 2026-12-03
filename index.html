@@ -272,6 +272,12 @@ h1 span{color:var(--orange)}
 /* News view */
 .nref{width:auto;padding:0 14px;font-family:var(--f-label);font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;height:36px}
 .nlist{display:flex;flex-direction:column;background:#0B162A;border-radius:12px;overflow:hidden}
+.nfilt{display:flex;flex-direction:column;gap:8px}
+#nsearch{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.nrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#nplayer{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);max-width:100%;flex:1 1 200px}
+#ncount{font-size:13px;color:var(--muted)}
+#nclear{appearance:none;border:0;background:none;color:var(--orange);font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:4px}
 .nsec{font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:#C83803;padding:7px 14px;position:sticky;top:0;z-index:1}
 .nitem{display:flex;gap:12px;padding:12px 14px;color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.1);border-left:4px solid transparent}
 .nitem:nth-child(even){background:#13213B}
@@ -456,6 +462,11 @@ html{background:#0B162A!important}body{min-height:100vh}
   <section id="view-news" hidden style="flex-direction:column;gap:12px">
     <div class="shead"><h2>Bears News</h2><button class="sarrow nref" id="nrefresh" type="button">Refresh</button></div>
     <p class="snote" id="nupd">Latest Bears stories</p>
+    <div class="nfilt">
+      <input type="search" id="nsearch" placeholder="Search stories (player, topic, word)" autocomplete="off" aria-label="Search stories">
+      <div class="rsort" id="ntopics" role="toolbar" aria-label="Filter by topic"></div>
+      <div class="nrow"><select id="nplayer" aria-label="Filter by player"></select><span id="ncount"></span><button type="button" id="nclear" hidden>Clear</button></div>
+    </div>
     <div class="nlist" id="nlist"></div>
     <p class="snote">Bears stories from ESPN, ChicagoBears.com, the Sun-Times, the Tribune and Windy City Gridiron. Grouped by Today, This Week (since Monday), This Month and Older, in Pacific time; newest first. ESPN refreshes when you open the app; the other sources refresh with each update. Some Tribune stories need a subscription.</p>
   </section>
@@ -1123,10 +1134,56 @@ function agoText(iso){
   if (d < 7) return `${d} day${d>1?"s":""} ago`;
   return fmt(new Date(iso), {month:"short", day:"numeric"});
 }
+// ----- News filters: search box, topic buttons, player picker (they combine) -----
+const NTOPICS=[
+  ["all","All"],
+  ["games","Games",/\bvs\.?\b|\bgame\b|recap|highlights|odds|prediction|preview|\bpicks?\b|score|\bwin\b|\bloss\b|\bbeat|matchup|takeaways|grades|inactives|how to watch|kickoff/i],
+  ["injuries","Injuries",/injur|\bIR\b|injured reserve|ruled out|questionable|doubtful|week-to-week|protocol|concussion|surgery|knee|ankle|hamstring|\bmri\b|carted|out for|return(s|ed)? (to|from)|practice report|did not practice|limited/i],
+  ["moves","Roster moves",/\bsign(s|ed|ing)?\b|releas|waive|\btrade|practice squad|elevat|claim|activat|\bcut\b|contract|extension|free agen|re-sign|designat/i],
+  ["office","Coaches & front office",/\bGM\b|general manager|front office|\bcoach|coordinator|ben johnson|ron rivera|dennis allen|president|ownership|mccaskey/i],
+  ["playoffs","Playoffs & standings",/playoff|\bseed\b|standings|nfc north|division (race|title|lead)|wild card|clinch/i],
+  ["stadium","Stadium",/stadium|arlington|soldier field|lakefront|springfield|stadium bill/i],
+  ["draft","Draft",/\bdraft\b|mock|prospect|combine|senior bowl/i],
+];
+let NTOPIC="all", NPLAYER="", NQUERY="";
+const COMMON_LAST=new Set(["johnson","jones","smith","williams","brown","davis","jackson","thomas","scott","moore","wright","edwards","lewis","hill","taylor","allen","miller","walker","young"]);
+function playerMatcher(slug){
+  const nm=String((P[slug]||{}).name||"").replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i,"").trim(), parts=nm.split(" "), last=(parts.slice(1).join(" ")||nm);
+  const lastUnique = !COMMON_LAST.has(last.toLowerCase()) && last.length>=4 && Object.values(P).filter(p=>p.name.toLowerCase().includes(" "+last.toLowerCase())).length===1;
+  const esc_ = x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  return new RegExp("\\b"+(lastUnique?`(${esc_(nm)}|${esc_(last)})`:esc_(nm))+"\\b","i");
+}
+function newsPass(n, ignore){
+  const t=`${n.headline||""} ${n.description||""}`;
+  if (ignore!=="q" && NQUERY && !NQUERY.toLowerCase().split(/\s+/).every(w=>t.toLowerCase().includes(w))) return false;
+  // Topics look at the headline only, so a passing mention in the summary doesn't pull a story in.
+  if (ignore!=="topic" && NTOPIC!=="all" && !NTOPICS.find(x=>x[0]===NTOPIC)[2].test(n.headline||"")) return false;
+  if (ignore!=="player" && NPLAYER && !playerMatcher(NPLAYER).test(t)) return false;
+  return true;
+}
+function renderNewsFilters(){
+  const tb=document.getElementById("ntopics");
+  tb.innerHTML=NTOPICS.map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${NTOPIC===k}">${l}</button>`).join("");
+  tb.querySelectorAll("button").forEach(b=>b.onclick=()=>{ NTOPIC=b.dataset.k; renderNewsFilters(); renderNews(); });
+  // Player picker: Bears players (roster and practice squad) who appear in the stories, with how many.
+  const sel=document.getElementById("nplayer"), pool=NEWS.filter(n=>newsPass(n,"player"));
+  const counts=Object.keys(P).map(slug=>{ const re=playerMatcher(slug); return [slug, pool.filter(n=>re.test(`${n.headline||""} ${n.description||""}`)).length]; }).filter(([s,c])=>c>0||s===NPLAYER)
+    .sort((a,b)=>{ const ln=s=>P[s].name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i,"").split(" ").slice(-1)[0]; return ln(a[0]).localeCompare(ln(b[0])); });
+  sel.innerHTML=`<option value="">All players</option>`+counts.map(([s,c])=>`<option value="${esc(s)}"${s===NPLAYER?" selected":""}>${esc(P[s].name)} (${c})</option>`).join("");
+  sel.onchange=()=>{ NPLAYER=sel.value; renderNewsFilters(); renderNews(); };
+}
+document.getElementById("nsearch").addEventListener("input",e=>{ NQUERY=e.target.value.trim(); renderNewsFilters(); renderNews(); });
+document.getElementById("nclear").onclick=()=>{ NQUERY=""; NTOPIC="all"; NPLAYER=""; document.getElementById("nsearch").value=""; renderNewsFilters(); renderNews(); };
 function renderNews(){
   const el = document.getElementById("nlist");
   NEWS.sort((a,b)=>new Date(b.published)-new Date(a.published));
+  if (!document.getElementById("nplayer").options.length) renderNewsFilters();
   if (!NEWS.length) { el.innerHTML = `<p class="nempty">${newsLoaded ? "No Bears stories right now." : "Loading Bears stories…"}</p>`; return; }
+  const filtering = !!(NQUERY || NTOPIC!=="all" || NPLAYER);
+  const shown = NEWS.filter(n=>newsPass(n));
+  document.getElementById("ncount").textContent = filtering ? `${shown.length} of ${NEWS.length} stories` : "";
+  document.getElementById("nclear").hidden = !filtering;
+  if (!shown.length) { el.innerHTML = `<p class="nempty">No stories match. Try another word, topic or player.</p>`; return; }
   // Group by calendar day in Pacific time: Today, This Week (since Monday), This Month (since the 1st), Older.
   const ptDay = d => new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles"}).format(d);
   const today = ptDay(new Date());
@@ -1135,7 +1192,7 @@ function renderNews(){
   const monthStart = today.slice(0,8)+"01";
   const groupOf = n => { const k=ptDay(new Date(n.published)); return k>=today?"Today":k>=weekStart?"This Week":k>=monthStart?"This Month":"Older"; };
   let last="";
-  el.innerHTML = NEWS.map(n=>{ const g=groupOf(n), head=g!==last?`<div class="nsec">${g}</div>`:""; last=g; return head+newsItem(n); }).join("");
+  el.innerHTML = shown.map(n=>{ const g=groupOf(n), head=g!==last?`<div class="nsec">${g}</div>`:""; last=g; return head+newsItem(n); }).join("");
 }
 function newsItem(n){
   return `<a class="nitem" href="${esc(n.link)}" target="_blank" rel="noopener">
@@ -1159,7 +1216,7 @@ async function loadNews(){
   } catch(e) {
     document.getElementById("nupd").textContent = NEWS.length ? "Showing saved stories (couldn't reach ESPN)" : "Couldn't reach ESPN. Check your connection and tap Refresh.";
   }
-  newsLoaded = true; renderNews();
+  newsLoaded = true; renderNewsFilters(); renderNews();
   if (btn) { btn.disabled = false; btn.textContent = "Refresh"; }
 }
 document.getElementById("nrefresh").onclick = loadNews;
