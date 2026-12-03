@@ -272,6 +272,7 @@ h1 span{color:var(--orange)}
 /* News view */
 .nref{width:auto;padding:0 14px;font-family:var(--f-label);font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;height:36px}
 .nlist{display:flex;flex-direction:column;background:#0B162A;border-radius:12px;overflow:hidden}
+.nsec{font-family:var(--f-label);font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:#C83803;padding:7px 14px;position:sticky;top:0;z-index:1}
 .nitem{display:flex;gap:12px;padding:12px 14px;color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.1);border-left:4px solid transparent}
 .nitem:nth-child(even){background:#13213B}
 .nitem:last-child{border-bottom:0}
@@ -456,7 +457,7 @@ html{background:#0B162A!important}body{min-height:100vh}
     <div class="shead"><h2>Bears News</h2><button class="sarrow nref" id="nrefresh" type="button">Refresh</button></div>
     <p class="snote" id="nupd">Latest Bears stories</p>
     <div class="nlist" id="nlist"></div>
-    <p class="snote">Bears stories from ESPN, ChicagoBears.com, the Sun-Times, the Tribune and Windy City Gridiron. Newest first; scroll down for older stories. ESPN refreshes when you open the app; the other sources refresh with each update. Some Tribune stories need a subscription.</p>
+    <p class="snote">Bears stories from ESPN, ChicagoBears.com, the Sun-Times, the Tribune and Windy City Gridiron. Grouped by Today, This Week (since Monday), This Month and Older, in Pacific time; newest first. ESPN refreshes when you open the app; the other sources refresh with each update. Some Tribune stories need a subscription.</p>
   </section>
 
   <section id="view-cards" hidden style="flex-direction:column;gap:16px">
@@ -1126,14 +1127,25 @@ function renderNews(){
   const el = document.getElementById("nlist");
   NEWS.sort((a,b)=>new Date(b.published)-new Date(a.published));
   if (!NEWS.length) { el.innerHTML = `<p class="nempty">${newsLoaded ? "No Bears stories right now." : "Loading Bears stories…"}</p>`; return; }
-  el.innerHTML = NEWS.map(n=>`<a class="nitem" href="${esc(n.link)}" target="_blank" rel="noopener">
+  // Group by calendar day in Pacific time: Today, This Week (since Monday), This Month (since the 1st), Older.
+  const ptDay = d => new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles"}).format(d);
+  const today = ptDay(new Date());
+  const noon = new Date(today+"T12:00:00Z"), dow = (noon.getUTCDay()+6)%7;   // Monday = 0
+  const weekStart = new Date(noon.getTime()-dow*864e5).toISOString().slice(0,10);
+  const monthStart = today.slice(0,8)+"01";
+  const groupOf = n => { const k=ptDay(new Date(n.published)); return k>=today?"Today":k>=weekStart?"This Week":k>=monthStart?"This Month":"Older"; };
+  let last="";
+  el.innerHTML = NEWS.map(n=>{ const g=groupOf(n), head=g!==last?`<div class="nsec">${g}</div>`:""; last=g; return head+newsItem(n); }).join("");
+}
+function newsItem(n){
+  return `<a class="nitem" href="${esc(n.link)}" target="_blank" rel="noopener">
       ${n.image?`<span class="nimg"><img src="${esc(n.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></span>`:""}
       <span class="nbody">
         <span class="nmeta">${esc(n.source||"ESPN")} · ${esc(agoText(n.published))}${n.type==="Media"?' · <b class="ntag">Video</b>':""}${n.premium?' · <b class="ntag plus">ESPN+</b>':""}</span>
         <span class="nhead">${esc(n.headline)}</span>
         ${n.description&&n.description!==n.headline?`<span class="ndesc">${esc(n.description)}</span>`:""}
       </span>
-    </a>`).join("");
+    </a>`;
 }
 async function loadNews(){
   const btn = document.getElementById("nrefresh"); if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
