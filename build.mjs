@@ -322,7 +322,8 @@ function irDatesFrom(transactions, names) {
 }
 // College teams also called "Bears" (Cal Golden Bears, Baylor, Maine Black Bears...). A story about one of them is
 // dropped unless it's also about the Chicago Bears (names Chicago, or the Bears' GM, coach or front office).
-const COLLEGE_BEARS = /golden bears|black bears|lady bears|\bcal\b|\bberkeley\b|\bbaylor\b|\bmercer\b|brown bears|central arkansas|northern colorado|missouri state|morgan state|\bncaa\b|college football/i;
+// Other teams called "Bears": colleges, plus the Hershey Bears (AHL hockey) and other non-football Bears.
+const COLLEGE_BEARS = /golden bears|black bears|lady bears|\bcal\b|\bberkeley\b|\bbaylor\b|\bmercer\b|brown bears|central arkansas|northern colorado|missouri state|morgan state|\bncaa\b|college football|hershey|keystone state|\bahl\b|hockey|basketball|baseball|softball|volleyball|women's bears/i;
 const CHICAGO_BEARS = /chicago|bears'? (gm|general manager|coach|head coach|front office|president)|ben johnson|ron rivera|caleb williams/i;
 // Also skip betting promos and auto-generated score pages.
 const JUNK = /promo code|sportsbook|betting bonus|gametracker|live score and stats/i;
