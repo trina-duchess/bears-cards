@@ -857,10 +857,14 @@ const seasonLabel = s => ({PRE:"Preseason",REG:"Regular season",POST:"Postseason
 const weekLabel = g => `${g.season==="PRE"?"Pre ":""}${String(g.week).replace(/^WEEK/i,"Week")}`;
 const weekNum = g => parseInt(String(g.week).replace(/\D/g,""))||0;
 const logoHTML = g => g.logo ? `<img src="${esc(g.logoData||g.logo)}" referrerpolicy="no-referrer" alt="${esc(g.oppFull||g.opp)} logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${esc((g.logo.split('/').pop()||'').slice(0,3))}'}))">` : `<span>${esc((g.opp||"").slice(0,3).toUpperCase())}</span>`;
+// Countdown in calendar days (Pacific time), not 24-hour blocks: Thursday to Sunday is "in 3 days".
 function untilText(g){
-  const ms=new Date(g.kickoff)-Date.now(); if (ms<0) return "";
-  const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5);
-  return d>0 ? `in ${d} day${d>1?"s":""}` : h>0 ? `in ${h} hr${h>1?"s":""}` : "starting soon";
+  const k=new Date(g.kickoff), ms=k-Date.now(); if (ms<0) return "";
+  const day=d=>{ const [y,m,dd]=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles"}).format(d).split("-").map(Number); return Date.UTC(y,m-1,dd)/864e5; };
+  const d=day(k)-day(new Date(Date.now())), h=Math.floor(ms/36e5);
+  if (d>1) return `in ${d} days`;
+  if (d===1) return "tomorrow";
+  return h>0 ? `today · in ${h} hr${h>1?"s":""}` : "starting soon";
 }
 
 // ----- Where to watch (Portland, Oregon market) -----
