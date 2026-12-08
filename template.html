@@ -315,6 +315,9 @@ h1 span{color:var(--orange)}
 .ng{display:grid;grid-template-columns:72px minmax(0,1fr) 34px;gap:4px 10px;align-items:center;padding:9px 14px;border-top:1px solid rgba(255,255,255,.07);color:#C9D1E0}
 .ng:first-of-type{border-top:0}
 .ng.us{background:#13284A;box-shadow:inset 4px 0 0 #E2541B}
+.ng.nostat{grid-template-columns:minmax(0,1fr) 34px}
+.nslot{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--f-label);font-weight:700;font-size:14px;letter-spacing:.06em;color:#fff;background:#1A2B4A;padding:6px 14px;border-top:1px solid rgba(255,255,255,.07)}
+.nslot span{font-weight:600;font-size:11px;color:#7F8BA6;letter-spacing:.08em;text-transform:uppercase}
 .ng .nt{grid-row:1 / span 2;font-family:var(--f-label);font-weight:700;font-size:14px;color:#fff;line-height:1.2}
 .ng .nt small{display:block;font-weight:600;font-size:11px;color:#7F8BA6;letter-spacing:.06em;text-transform:uppercase}
 .ng .nt.live{color:#FF6B6B}
@@ -1480,12 +1483,20 @@ function renderNfl(){
   document.getElementById("nwk-prev").disabled = nflWeek<=weeks[0];
   document.getElementById("nwk-next").disabled = nflWeek>=weeks[weeks.length-1];
   const byDay={}; games.forEach(g=>{ const k=fmt(new Date(g.t),{weekday:"long",month:"short",day:"numeric"}); (byDay[k]||=[]).push(g); });
-  body.innerHTML=Object.entries(byDay).map(([day,list])=>`<div class="nday"><h3>${esc(day)}</h3>`+list.map(g=>{
+  // Each day is split by kickoff time ("10 AM PST"); the Bears game goes first in its time slot.
+  const slotOf = g => `${fmt(new Date(g.t),{hour:"numeric",minute:"2-digit"}).replace(":00 "," ")} ${fmt(new Date(g.t),{timeZoneName:"short"}).split(" ").pop()}`;
+  const isUs = g => g.a==="CHI"||g.h==="CHI";
+  const row = g => {
     const fin=g.st==="post", live=g.st==="in", has=fin||live;
     const as=has?g.as:null, hs=has?g.hs:null;
-    const when = fin ? `Final<small>${esc(/OT/i.test(g.d||"")?"Overtime":"")}</small>` : live ? `${esc(g.d||"Live")}<small>Live</small>` : `${fmt(new Date(g.t),{hour:"numeric",minute:"2-digit"}).replace(":00 "," ")}<small>${fmt(new Date(g.t),{timeZoneName:"short"}).split(" ").pop()}</small>`;
-    return `<div class="ng${g.a==="CHI"||g.h==="CHI"?" us":""}"><span class="nt${live?" live":""}">${when}</span>${nflTeamLine(g.a,as,fin&&+as>+hs,false)}${nflTeamLine(g.h,hs,fin&&+hs>+as,true)}</div>`;
-  }).join("")+`</div>`).join("") || `<p class="nempty">No games this week.</p>`;
+    const when = fin ? `Final<small>${esc(/OT/i.test(g.d||"")?"Overtime":"")}</small>` : live ? `${esc(g.d||"Live")}<small>Live</small>` : "";
+    return `<div class="ng${isUs(g)?" us":""}${has?"":" nostat"}">${has?`<span class="nt${live?" live":""}">${when}</span>`:""}${nflTeamLine(g.a,as,fin&&+as>+hs,false)}${nflTeamLine(g.h,hs,fin&&+hs>+as,true)}</div>`;
+  };
+  body.innerHTML=Object.entries(byDay).map(([day,list])=>{
+    const slots={}; list.forEach(g=>(slots[slotOf(g)]||=[]).push(g));
+    return `<div class="nday"><h3>${esc(day)}</h3>`+Object.entries(slots).map(([slot,gs])=>
+      `<div class="nslot">${esc(slot)}<span>${gs.length} game${gs.length>1?"s":""}</span></div>`+gs.slice().sort((a,b)=>isUs(b)-isUs(a)).map(row).join("")).join("")+`</div>`;
+  }).join("") || `<p class="nempty">No games this week.</p>`;
 }
 async function loadNflWeek(w){
   // Refresh scores and times for the week on screen from ESPN (no more than once a minute).
