@@ -316,6 +316,12 @@ h1 span{color:var(--orange)}
 .ng:first-of-type{border-top:0}
 .ng.us{background:#13284A;box-shadow:inset 4px 0 0 #E2541B}
 .ng.nostat{grid-template-columns:minmax(0,1fr) 34px}
+.pbvote{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:#0B162A;border:2px solid #C83803;color:#fff;text-decoration:none}
+.pbvote:hover,.pbvote:focus-visible{background:#13284A}
+.pbvote .pbstar{color:#E2541B;font-size:22px;line-height:1}
+.pbvote b{display:block;font-family:var(--f-label);font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase}
+.pbvote small{display:block;font-size:12px;color:#AEB8CC}
+.pbvote .pbgo{margin-left:auto;background:#C83803;color:#fff;font-family:var(--f-label);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;padding:7px 12px;border-radius:999px;white-space:nowrap}
 .nslot{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--f-label);font-weight:700;font-size:14px;letter-spacing:.06em;color:#fff;background:#1A2B4A;padding:6px 14px;border-top:1px solid rgba(255,255,255,.07)}
 .nslot span{font-weight:600;font-size:11px;color:#7F8BA6;letter-spacing:.08em;text-transform:uppercase}
 .ng .nt{grid-row:1 / span 2;font-family:var(--f-label);font-weight:700;font-size:14px;color:#fff;line-height:1.2}
@@ -448,6 +454,8 @@ html{background:#0B162A!important}body{min-height:100vh}
     <div class="subtabs" role="tablist"><button type="button" id="sub-bears" aria-selected="true">Bears</button><button type="button" id="sub-nfl" aria-selected="false">NFL</button></div>
     <div id="sched-bears" style="display:flex;flex-direction:column;gap:14px">
     <div class="shead"><h2 id="stitle">Schedule</h2><span class="rec" id="srec"></span></div>
+    <!-- Pro Bowl voting link: temporary, hides itself after PROBOWL_UNTIL (see script). -->
+    <a class="pbvote" id="pbvote" href="https://www.nfl.com/pro-bowl/vote" target="_blank" rel="noopener" hidden><span class="pbstar">★</span><span><b>Vote Bears to the Pro Bowl</b><small>Opens NFL.com in a new window</small></span><span class="pbgo">Vote ↗</span></a>
     <div class="strack" id="strack"></div>
     <button class="btn ghost snow" id="snow" type="button">Jump to next game</button>
     <div class="slist" id="slist"></div>
@@ -1521,6 +1529,10 @@ document.getElementById("sub-nfl").onclick=()=>showSub("nfl");
 document.getElementById("nwk-prev").onclick=()=>{ nflWeek--; renderNfl(); loadNflWeek(nflWeek); };
 document.getElementById("nwk-next").onclick=()=>{ nflWeek++; renderNfl(); loadNflWeek(nflWeek); };
 setInterval(()=>{ if(!document.hidden && !document.getElementById("sched-nfl").hidden && nflWeek!=null && (NFL.weeks[nflWeek]||[]).some(g=>g.st==="in")) { nflLoaded[nflWeek]=0; loadNflWeek(nflWeek); } }, 30000);
+
+// Pro Bowl voting button: shows until this date (Pacific), then hides on its own.
+const PROBOWL_UNTIL = "2026-12-31";
+if (new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles"}).format(new Date()) <= PROBOWL_UNTIL) document.getElementById("pbvote").hidden=false;
 
 const VIEWS=["sched","stand","news","inj","cards","roster","chart"];
 function tab(which){
